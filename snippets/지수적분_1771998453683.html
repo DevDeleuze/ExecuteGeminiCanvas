@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>e^x 적분 그래프</title>
+    <!-- Tailwind CSS (스타일링) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Plotly.js (그래프) -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <!-- KaTeX (수식 렌더링) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            renderMathInElement(document.body, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false}
+                ]
+            });
+        });
+    </script>
+</head>
+<body class="bg-slate-50 flex flex-col items-center p-4 sm:p-8 font-sans text-gray-800 min-h-screen">
+    <div class="max-w-4xl w-full bg-white rounded-2xl shadow-xl p-6 sm:p-10">
+        <h1 class="text-3xl font-bold text-center mb-6 text-slate-900">$f(x) = e^x$ 의 정적분 (0부터 1까지)</h1>
+
+        <div class="mb-8 text-lg text-slate-700 leading-relaxed">
+            <p>자연상수 $e$를 밑으로 하는 지수함수 $f(x) = e^x$의 구간 $[0, 1]$에서의 면적을 계산하면 다음과 같습니다.</p>
+            
+            <div class="bg-indigo-50/50 p-6 rounded-xl border border-indigo-100 my-6 text-center text-xl overflow-x-auto shadow-inner">
+                $$ \int_{0}^{1} e^x dx = \left[ e^x \right]_{0}^{1} = e^1 - e^0 = e - 1 \approx 1.71828 $$
+            </div>
+            
+            <p class="text-center text-sm text-slate-500">아래 그래프에서 <span class="text-indigo-600 font-bold">파란색으로 칠해진 영역</span>이 이 적분값(면적)을 의미합니다.</p>
+        </div>
+
+        <!-- 그래프가 렌더링될 영역 -->
+        <div id="plot" class="w-full h-[500px] border border-slate-200 rounded-lg overflow-hidden"></div>
+    </div>
+
+    <script>
+        // 부동소수점 오차를 방지하기 위해 정수로 루프를 돕니다.
+        const x_full = [];
+        const y_full = [];
+        const x_shaded = [];
+        const y_shaded = [];
+
+        // 1. 전체 곡선 데이터 (-1 부터 2까지)
+        for (let i = -100; i <= 200; i++) {
+            let x = i / 100;
+            x_full.push(x);
+            y_full.push(Math.exp(x));
+        }
+
+        // 2. 적분 영역(색칠할 부분) 데이터 (0 부터 1까지)
+        for (let i = 0; i <= 100; i++) {
+            let x = i / 100;
+            x_shaded.push(x);
+            y_shaded.push(Math.exp(x));
+        }
+
+        // 전체 함수 그래프 (선)
+        const trace1 = {
+            x: x_full,
+            y: y_full,
+            mode: 'lines',
+            name: 'f(x) = e^x',
+            line: {
+                color: '#4f46e5', // Indigo-600
+                width: 3
+            },
+            hoverinfo: 'x+y'
+        };
+
+        // 적분 면적 그래프 (채우기)
+        const trace2 = {
+            x: x_shaded,
+            y: y_shaded,
+            fill: 'tozeroy', // x축(y=0)까지 색칠
+            type: 'scatter',
+            mode: 'none', // 테두리 선은 숨김
+            name: '적분 면적 (0 ~ 1)',
+            fillcolor: 'rgba(79, 70, 229, 0.25)', // 반투명한 Indigo
+            hoverinfo: 'skip'
+        };
+
+        const layout = {
+            title: {
+                text: 'y = e^x 그래프 및 곡선 아래의 면적',
+                font: { size: 18, color: '#334155' }
+            },
+            xaxis: {
+                title: 'x',
+                range: [-1, 2],
+                zeroline: true,
+                zerolinecolor: '#94a3b8',
+                zerolinewidth: 2,
+                gridcolor: '#f1f5f9'
+            },
+            yaxis: {
+                title: 'f(x)',
+                range: [-0.5, 8],
+                zeroline: true,
+                zerolinecolor: '#94a3b8',
+                zerolinewidth: 2,
+                gridcolor: '#f1f5f9'
+            },
+            plot_bgcolor: 'white',
+            paper_bgcolor: 'white',
+            hovermode: 'x unified',
+            showlegend: true,
+            legend: {
+                x: 0.05,
+                y: 0.95
+            },
+            annotations: [
+                {
+                    x: 0.5,
+                    y: 0.8,
+                    xref: 'x',
+                    yref: 'y',
+                    text: '면적 = e - 1<br>≈ 1.718',
+                    showarrow: false,
+                    font: {
+                        size: 15,
+                        color: '#312e81' // Indigo-900
+                    },
+                    bgcolor: 'rgba(255,255,255,0.7)',
+                    bordercolor: '#4f46e5',
+                    borderwidth: 1,
+                    borderpad: 4,
+                    bordercolor: 'rgba(79, 70, 229, 0.5)',
+                    borderpad: 6,
+                    bordercolor: 'transparent'
+                }
+            ],
+            margin: { l: 50, r: 30, t: 60, b: 50 }
+        };
+
+        // 화면 크기에 맞게 반응형으로 설정
+        const config = { responsive: true, displayModeBar: false };
+
+        // 그래프 렌더링
+        Plotly.newPlot('plot', [trace1, trace2], layout, config);
+    </script>
+</body>
+</html>

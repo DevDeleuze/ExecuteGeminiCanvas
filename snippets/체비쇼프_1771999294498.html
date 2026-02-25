@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>체비쇼프 부등식 3D 시뮬레이션</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #050505;
+            color: #ffffff;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+        }
+        #ui-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 350px;
+            background: rgba(20, 20, 25, 0.85);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+        h1 {
+            font-size: 1.2rem;
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: #4da8da;
+        }
+        p {
+            font-size: 0.9rem;
+            line-height: 1.4;
+            color: #cccccc;
+            margin-bottom: 15px;
+        }
+        .math-formula {
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            font-family: monospace;
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            letter-spacing: 0.5px;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+            font-weight: bold;
+        }
+        input[type=range] {
+            width: 100%;
+            cursor: pointer;
+        }
+        .stats-box {
+            background: rgba(255,255,255,0.05);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+        .stat-row.highlight {
+            color: #ff5e5e;
+            font-weight: bold;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 8px;
+            margin-top: 8px;
+        }
+        .stat-row.safe {
+            color: #4caf50;
+            font-weight: bold;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            flex: 1;
+            padding: 10px;
+            background: #2b2b36;
+            color: white;
+            border: 1px solid #4da8da;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: #4da8da;
+            color: #000;
+        }
+        #legend {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            display: flex;
+            justify-content: space-around;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .color-box {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <div id="ui-panel">
+        <h1>체비쇼프 부등식 3D 시뮬레이션</h1>
+        <p>분포의 형태와 무관하게, 평균에서 <b>k 표준편차</b> 이상 벗어난 데이터의 비율은 항상 <b>1/k²</b> 이하입니다.</p>
+        
+        <div class="math-formula">
+            P(|X - &mu;| &ge; k&sigma;) &le; 1 / k&sup2;
+        </div>
+
+        <div class="control-group">
+            <label for="k-slider">
+                <span>k 값 (표준편차 배수)</span>
+                <span id="k-value">2.0</span>
+            </label>
+            <input type="range" id="k-slider" min="1.0" max="5.0" step="0.1" value="2.0">
+        </div>
+
+        <div class="stats-box">
+            <div class="stat-row">
+                <span>총 데이터 수 (N)</span>
+                <span>10,000</span>
+            </div>
+            <div class="stat-row">
+                <span>평균 (&mu;)</span>
+                <span id="stat-mean">0.00</span>
+            </div>
+            <div class="stat-row">
+                <span>표준편차 (&sigma;)</span>
+                <span id="stat-std">1.00</span>
+            </div>
+            <div class="stat-row highlight" id="actual-prob">
+                <span>실제 벗어난 비율</span>
+                <span id="stat-actual">0.00%</span>
+            </div>
+            <div class="stat-row safe" id="theoretical-bound">
+                <span>체비쇼프 상한 (1/k²)</span>
+                <span id="stat-bound">25.00%</span>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button id="btn-normal">정규 분포</button>
+            <button id="btn-bimodal">양극화 분포</button>
+            <button id="btn-exponential">지수 분포</button>
+        </div>
+
+        <div id="legend">
+            <div class="legend-item"><div class="color-box" style="background: #00ffcc;"></div> 범위 내</div>
+            <div class="legend-item"><div class="color-box" style="background: #ff3366;"></div> 범위 외</div>
+        </div>
+    </div>
+
+    <!-- Three.js 및 OrbitControls 로드 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        window.onload = function() {
+            // --- Three.js 초기화 ---
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x050505, 0.02);
+
+            const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 15, 30);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            // --- 조명 및 그리드 ---
+            const gridHelper = new THREE.GridHelper(50, 50, 0x444444, 0x222222);
+            scene.add(gridHelper);
+
+            // --- 시뮬레이션 상태 변수 ---
+            const PARTICLE_COUNT = 10000;
+            let currentK = 2.0;
+            let particlesData = [];
+            let mean = 0;
+            let stdDev = 0;
+
+            // --- Three.js 객체 ---
+            let pointCloud;
+            let meanPlane, leftPlane, rightPlane;
+
+            // 평면 생성 함수
+            function createPlane(color, opacity) {
+                const geometry = new THREE.PlaneGeometry(20, 20);
+                const material = new THREE.MeshBasicMaterial({
+                    color: color,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: opacity,
+                    depthWrite: false
+                });
+                const plane = new THREE.Mesh(geometry, material);
+                plane.rotation.y = Math.PI / 2; // X축에 수직으로
+                scene.add(plane);
+                return plane;
+            }
+
+            meanPlane = createPlane(0xffff00, 0.1); // 평균 평면 (노란색)
+            leftPlane = createPlane(0xff3366, 0.2); // 하한 평면 (빨간색)
+            rightPlane = createPlane(0xff3366, 0.2); // 상한 평면 (빨간색)
+
+            // --- 데이터 생성 유틸리티 ---
+            // 정규 분포 (Box-Muller 변환)
+            function randomNormal(mean = 0, stdev = 1) {
+                const u = 1 - Math.random();
+                const v = Math.random();
+                const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+                return z * stdev + mean;
+            }
+
+            // 지수 분포
+            function randomExponential(rate = 1) {
+                return -Math.log(1 - Math.random()) / rate;
+            }
+
+            // --- 데이터 파티클 생성 로직 ---
+            function generateDistribution(type) {
+                particlesData = [];
+                let sum = 0;
+                let sumSq = 0;
+
+                // 기존 포인트 클라우드 제거
+                if (pointCloud) {
+                    scene.remove(pointCloud);
+                    pointCloud.geometry.dispose();
+                    pointCloud.material.dispose();
+                }
+
+                const geometry = new THREE.BufferGeometry();
+                const positions = new Float32Array(PARTICLE_COUNT * 3);
+                const colors = new Float32Array(PARTICLE_COUNT * 3);
+
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    let xVal = 0;
+                    
+                    if (type === 'normal') {
+                        xVal = randomNormal(0, 4); // 평균 0, 표준편차 4
+                    } else if (type === 'bimodal') {
+                        // 양극화 분포 (두 개의 정규분포 혼합)
+                        if (Math.random() > 0.5) xVal = randomNormal(-6, 2);
+                        else xVal = randomNormal(6, 2);
+                    } else if (type === 'exponential') {
+                        // 지수 분포 (오른쪽으로 긴 꼬리)
+                        xVal = randomExponential(0.3) - 3; 
+                    }
+
+                    // Y, Z는 시각적 분산을 위해 무작위 배치 (원기둥 형태)
+                    const radius = Math.random() * 8;
+                    const theta = Math.random() * 2 * Math.PI;
+                    const yVal = radius * Math.cos(theta) + 5;
+                    const zVal = radius * Math.sin(theta);
+
+                    positions[i * 3] = xVal;
+                    positions[i * 3 + 1] = yVal;
+                    positions[i * 3 + 2] = zVal;
+
+                    particlesData.push(xVal);
+                    sum += xVal;
+                    sumSq += xVal * xVal;
+                }
+
+                // 평균 및 표준편차 계산
+                mean = sum / PARTICLE_COUNT;
+                const variance = (sumSq / PARTICLE_COUNT) - (mean * mean);
+                stdDev = Math.sqrt(variance);
+
+                geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+                const material = new THREE.PointsMaterial({
+                    size: 0.15,
+                    vertexColors: true,
+                    transparent: true,
+                    opacity: 0.8,
+                    blending: THREE.AdditiveBlending
+                });
+
+                pointCloud = new THREE.Points(geometry, material);
+                scene.add(pointCloud);
+
+                updateVisualization();
+            }
+
+            // --- 시각화 업데이트 (색상, 평면, UI) ---
+            function updateVisualization() {
+                if (!pointCloud) return;
+
+                const colors = pointCloud.geometry.attributes.color.array;
+                let outsideCount = 0;
+                
+                const boundValue = currentK * stdDev;
+                const lowerBound = mean - boundValue;
+                const upperBound = mean + boundValue;
+
+                // 파티클 색상 업데이트
+                for (let i = 0; i < PARTICLE_COUNT; i++) {
+                    const xVal = particlesData[i];
+                    const isOutside = Math.abs(xVal - mean) >= boundValue;
+
+                    let r, g, b;
+                    if (isOutside) {
+                        outsideCount++;
+                        // 범위 밖: 빨간/핑크색 (0xff3366)
+                        r = 1.0; g = 0.2; b = 0.4;
+                    } else {
+                        // 범위 안: 시안/청록색 (0x00ffcc)
+                        r = 0.0; g = 1.0; b = 0.8;
+                    }
+
+                    colors[i * 3] = r;
+                    colors[i * 3 + 1] = g;
+                    colors[i * 3 + 2] = b;
+                }
+                pointCloud.geometry.attributes.color.needsUpdate = true;
+
+                // 평면 위치 업데이트
+                meanPlane.position.x = mean;
+                leftPlane.position.x = lowerBound;
+                rightPlane.position.x = upperBound;
+
+                // UI 통계 업데이트
+                document.getElementById('stat-mean').innerText = mean.toFixed(2);
+                document.getElementById('stat-std').innerText = stdDev.toFixed(2);
+                
+                const actualProb = (outsideCount / PARTICLE_COUNT) * 100;
+                const theoreticalBound = (1 / (currentK * currentK)) * 100;
+
+                const actualEl = document.getElementById('stat-actual');
+                const boundEl = document.getElementById('stat-bound');
+                
+                actualEl.innerText = actualProb.toFixed(2) + "%";
+                boundEl.innerText = theoreticalBound.toFixed(2) + "%";
+
+                // 체비쇼프 부등식이 항상 성립함을 시각적으로 강조
+                if (actualProb <= theoreticalBound) {
+                    actualEl.style.color = "#4caf50"; // 초록 (안전)
+                } else {
+                    actualEl.style.color = "#ff5e5e"; // 빨강 (에러 - 수학적으로 불가능함)
+                }
+            }
+
+            // --- 이벤트 리스너 ---
+            document.getElementById('k-slider').addEventListener('input', (e) => {
+                currentK = parseFloat(e.target.value);
+                document.getElementById('k-value').innerText = currentK.toFixed(1);
+                updateVisualization();
+            });
+
+            document.getElementById('btn-normal').addEventListener('click', () => generateDistribution('normal'));
+            document.getElementById('btn-bimodal').addEventListener('click', () => generateDistribution('bimodal'));
+            document.getElementById('btn-exponential').addEventListener('click', () => generateDistribution('exponential'));
+
+            window.addEventListener('resize', onWindowResize, false);
+
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // --- 초기화 ---
+            generateDistribution('normal');
+
+            // --- 애니메이션 루프 ---
+            function animate() {
+                requestAnimationFrame(animate);
+                controls.update();
+                
+                // 포인트 클라우드에 약간의 회전 효과를 주어 3D 공간감을 살림
+                if(pointCloud) {
+                    pointCloud.rotation.x += 0.0005;
+                }
+
+                renderer.render(scene, camera);
+            }
+            animate();
+        };
+    </script>
+</body>
+</html>

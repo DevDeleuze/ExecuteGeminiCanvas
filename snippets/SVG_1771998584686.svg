@@ -1,0 +1,18 @@
+<div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #f8fafc;">
+    <svg width="200" height="200" viewBox="0 0 200 200">
+        <defs>
+            <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" style="stop-color:#818cf8;stop-opacity:1" />
+                <stop offset="100%" style="stop-color:#c084fc;stop-opacity:1" />
+            </linearGradient>
+        </defs>
+        <circle cx="100" cy="100" r="80" fill="url(#grad)">
+            <animate attributeName="r" values="80;70;85;80" dur="3s" repeatCount="indefinite" />
+            <animate attributeName="fill" values="#818cf8;#c084fc;#818cf8" dur="5s" repeatCount="indefinite" />
+        </circle>
+        <path d="M70 100 L130 100 M100 70 L100 130" stroke="white" stroke-width="8" stroke-linecap="round">
+            <animateTransform attributeName="transform" type="rotate" from="0 100 100" to="360 100 100" dur="10s" repeatCount="indefinite" />
+        </path>
+    </svg>
+    <h2 style="font-family: sans-serif; color: #475569; margin-top: 20px;">SVG Dynamic Animation</h2>
+</div>
